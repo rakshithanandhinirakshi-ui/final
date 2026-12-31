@@ -6,6 +6,7 @@
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const startBtn = document.getElementById("start-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const retryBtn = document.getElementById("retry-btn");
 
   const runsEl = document.getElementById("runs-value");
   const outsEl = document.getElementById("outs-value");
@@ -19,9 +20,9 @@
   const W = canvas.width;
   const H = canvas.height;
 
-  // Diamond geometry (single-screen centered infield)
-  const CENTER = { x: W / 2, y: H / 2 + 28 };
-  const RADIUS = 185;
+  // Diamond geometry (single-screen centered infield for 960x540 logical canvas)
+  const CENTER = { x: W / 2, y: H / 2 + 12 };
+  const RADIUS = 165;
   const BASES = [
     { name: "Home", x: CENTER.x, y: CENTER.y + RADIUS },
     { name: "1st", x: CENTER.x + RADIUS, y: CENTER.y },
@@ -653,11 +654,27 @@
     requestAnimationFrame(loop);
   }
 
+  // Map client pointer coordinates into 960x540 logical canvas space
+  function mapPointerToCanvas(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      return { x: 0, y: 0, inside: false };
+    }
+    const x = ((clientX - rect.left) / rect.width) * W;
+    const y = ((clientY - rect.top) / rect.height) * H;
+    const inside = x >= 0 && x <= W && y >= 0 && y <= H;
+    return { x, y, inside };
+  }
+
   // Controls
   startBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
-  canvas.addEventListener("pointerdown", () => {
-    if (state.mode === "playing") {
+  if (retryBtn) {
+    retryBtn.addEventListener("click", startGame);
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    const pos = mapPointerToCanvas(e.clientX, e.clientY);
+    if (pos.inside && state.mode === "playing") {
       triggerRun();
     }
   });

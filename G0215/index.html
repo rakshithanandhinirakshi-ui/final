@@ -34,46 +34,52 @@
     </header>
 
     <main class="stage">
-      <canvas id="game-canvas" width="900" height="600" aria-label="Diamond Dash baseball base-running field"></canvas>
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="960" height="540" aria-label="Diamond Dash baseball base-running field"></canvas>
 
-      <div id="start-overlay" class="overlay">
-        <div class="panel">
-          <p class="eyebrow">Single-Screen Base Running</p>
-          <h2>Time the Run. Beat the Tag.</h2>
-          <p class="desc">
-            Read the infielders' positions and the pitcher's windup.
-            Sprint to the next base while the lane is open — avoid getting thrown out!
-          </p>
-          <ul class="controls-list">
-            <li><kbd>Space</kbd> / <kbd>Click</kbd> / <kbd>Tap</kbd> — Sprint to next base</li>
-            <li>Watch defender coverage rings turn <strong>green</strong> when they drift away</li>
-          </ul>
-          <button id="start-btn" class="primary-btn" type="button">Start Game</button>
-        </div>
-      </div>
-
-      <div id="gameover-overlay" class="overlay hidden">
-        <div class="panel">
-          <p class="eyebrow">Three Outs</p>
-          <h2>Inning Over</h2>
-          <div class="final-score">
-            <div>
-              <span class="label">RUNS SCORED</span>
-              <span id="final-runs" class="value big">0</span>
-            </div>
-            <div>
-              <span class="label">BEST SCORE</span>
-              <span id="final-best" class="value big">0</span>
-            </div>
+        <div id="start-overlay" class="overlay">
+          <div class="panel">
+            <p class="eyebrow">Single-Screen Base Running</p>
+            <h2>Time the Run. Beat the Tag.</h2>
+            <p class="desc">
+              Read the infielders' positions and the pitcher's windup.
+              Sprint to the next base while the lane is open — avoid getting thrown out!
+            </p>
+            <ul class="controls-list">
+              <li><kbd>Space</kbd> / <kbd>Click</kbd> / <kbd>Tap</kbd> — Sprint to next base</li>
+              <li>Watch defender coverage rings turn <strong>green</strong> when they drift away</li>
+            </ul>
+            <button id="start-btn" class="primary-btn" type="button">Start Game</button>
           </div>
-          <button id="restart-btn" class="primary-btn" type="button">Play Again</button>
+        </div>
+
+        <div id="gameover-overlay" class="overlay hidden">
+          <div class="panel">
+            <p class="eyebrow">Three Outs</p>
+            <h2>Inning Over</h2>
+            <div class="final-score">
+              <div>
+                <span class="label">RUNS SCORED</span>
+                <span id="final-runs" class="value big">0</span>
+              </div>
+              <div>
+                <span class="label">BEST SCORE</span>
+                <span id="final-best" class="value big">0</span>
+              </div>
+            </div>
+            <button id="restart-btn" class="primary-btn" type="button">Play Again</button>
+          </div>
         </div>
       </div>
     </main>
 
     <footer class="footer-bar">
       <span id="status-tip">Press Start Game to take your lead off Home.</span>
-      <span class="target-info">Next Base: <strong id="next-base-label">1st</strong></span>
+      <div class="footer-actions">
+        <span class="instructions-inline"><strong>Controls:</strong> Space / Click / Tap</span>
+        <span class="target-info">Next Base: <strong id="next-base-label">1st</strong></span>
+        <button id="retry-btn" class="secondary-btn" type="button">Retry</button>
+      </div>
     </footer>
   </div>
 
