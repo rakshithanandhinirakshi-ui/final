@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0215 — Diamond Dash</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud">
+      <div class="brand">
+        <span class="badge">G0215</span>
+        <h1>Diamond Dash</h1>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div class="stat">
+          <span class="label">RUNS</span>
+          <span id="runs-value" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">OUTS</span>
+          <span id="outs-value" class="value">0 / 3</span>
+        </div>
+        <div class="stat">
+          <span class="label">STREAK</span>
+          <span id="streak-value" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">BEST</span>
+          <span id="best-value" class="value">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="game-canvas" width="900" height="600" aria-label="Diamond Dash baseball base-running field"></canvas>
+
+      <div id="start-overlay" class="overlay">
+        <div class="panel">
+          <p class="eyebrow">Single-Screen Base Running</p>
+          <h2>Time the Run. Beat the Tag.</h2>
+          <p class="desc">
+            Read the infielders' positions and the pitcher's windup.
+            Sprint to the next base while the lane is open — avoid getting thrown out!
+          </p>
+          <ul class="controls-list">
+            <li><kbd>Space</kbd> / <kbd>Click</kbd> / <kbd>Tap</kbd> — Sprint to next base</li>
+            <li>Watch defender coverage rings turn <strong>green</strong> when they drift away</li>
+          </ul>
+          <button id="start-btn" class="primary-btn" type="button">Start Game</button>
+        </div>
+      </div>
+
+      <div id="gameover-overlay" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">Three Outs</p>
+          <h2>Inning Over</h2>
+          <div class="final-score">
+            <div>
+              <span class="label">RUNS SCORED</span>
+              <span id="final-runs" class="value big">0</span>
+            </div>
+            <div>
+              <span class="label">BEST SCORE</span>
+              <span id="final-best" class="value big">0</span>
+            </div>
+          </div>
+          <button id="restart-btn" class="primary-btn" type="button">Play Again</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span id="status-tip">Press Start Game to take your lead off Home.</span>
+      <span class="target-info">Next Base: <strong id="next-base-label">1st</strong></span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
