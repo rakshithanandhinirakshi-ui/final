@@ -111,6 +111,15 @@
       defenderSpeedMult: 1.25,
       goalRuns: 2,
       crossHazard: true,
+      // Tunable hazard timing limits (seconds) & sweep bounds
+      hazardCycleSec: 4.0,
+      hazardWarningSec: 1.2,
+      hazardActiveEndSec: 2.8,
+      hazardActiveSpeed: 1.95,
+      hazardIdleSpeed: 0.65,
+      hazardAmpX: 145,
+      hazardAmpY: 96,
+      maxOuts: 3,
     },
   };
 
@@ -628,16 +637,22 @@
     }
 
     // Level 2 competing infield hazard: sweeping Shortstop (SS)
-    // 4.0s cycle: 0.0-1.2s warning | 1.2-2.8s active | 2.8-4.0s recovery
+    // Driven by limits in LEVEL_CONFIGS[2]
     if (state.mode === "playing" && state.crossHazard.active) {
-      state.crossHazard.cycleTime = (state.crossHazard.cycleTime + dt) % 4.0;
+      const cycleSec = cfg.hazardCycleSec || 4.0;
+      const warnEnd = cfg.hazardWarningSec || 1.2;
+      const activeEnd = cfg.hazardActiveEndSec || 2.8;
+      state.crossHazard.cycleTime = (state.crossHazard.cycleTime + dt) % cycleSec;
       const ct = state.crossHazard.cycleTime;
-      state.crossHazard.mode = ct < 1.2 ? "warning" : ct < 2.8 ? "active" : "recovery";
+      state.crossHazard.mode = ct < warnEnd ? "warning" : ct < activeEnd ? "active" : "recovery";
 
-      const moveScale = state.crossHazard.mode === "active" ? 1.95 : 0.65;
+      const moveScale =
+        state.crossHazard.mode === "active"
+          ? cfg.hazardActiveSpeed || 1.95
+          : cfg.hazardIdleSpeed || 0.65;
       state.crossHazard.phase += dt * moveScale;
-      state.crossHazard.x = CENTER.x + Math.sin(state.crossHazard.phase) * 145;
-      state.crossHazard.y = CENTER.y + Math.sin(state.crossHazard.phase * 2) * 96;
+      state.crossHazard.x = CENTER.x + Math.sin(state.crossHazard.phase) * (cfg.hazardAmpX || 145);
+      state.crossHazard.y = CENTER.y + Math.sin(state.crossHazard.phase * 2) * (cfg.hazardAmpY || 96);
 
       // Only active interval can tag the runner out
       if (
@@ -1079,6 +1094,9 @@
     if (state.mode !== "playing" || !state.crossHazard.active) return;
 
     // Dashed sweep lane indicator (Level 2 visual distinction)
+    const cfg = LEVEL_CONFIGS[state.level] || LEVEL_CONFIGS[1];
+    const ampX = cfg.hazardAmpX || 145;
+    const ampY = cfg.hazardAmpY || 96;
     ctx.save();
     ctx.strokeStyle = "rgba(249, 115, 22, 0.45)";
     ctx.lineWidth = 2;
@@ -1086,8 +1104,8 @@
     ctx.beginPath();
     for (let i = 0; i <= 40; i++) {
       const p = (i / 40) * Math.PI * 2;
-      const px = CENTER.x + Math.sin(p) * 145;
-      const py = CENTER.y + Math.sin(p * 2) * 96;
+      const px = CENTER.x + Math.sin(p) * ampX;
+      const py = CENTER.y + Math.sin(p * 2) * ampY;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
