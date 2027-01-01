@@ -17,6 +17,9 @@
   const bestEl = document.getElementById("best-value");
   const finalRunsEl = document.getElementById("final-runs");
   const finalBestEl = document.getElementById("final-best");
+  const resultEyebrowEl = document.getElementById("result-eyebrow");
+  const resultTitleEl = document.getElementById("result-title");
+  const resultReasonEl = document.getElementById("result-reason");
   const statusTipEl = document.getElementById("status-tip");
   const nextBaseLabelEl = document.getElementById("next-base-label");
 
@@ -344,16 +347,28 @@
     updateHUD();
   }
 
-  function endGame() {
+  function endGame(outcome = "loss", reason = "Three outs — thrown out reading the defense.") {
     state.mode = "gameover";
     if (state.runs > bestScore) {
       bestScore = state.runs;
       localStorage.setItem(BEST_KEY, String(bestScore));
     }
+    if (resultEyebrowEl) {
+      resultEyebrowEl.textContent = outcome === "win" ? "Level 1 Complete" : "Three Outs";
+    }
+    if (resultTitleEl) {
+      resultTitleEl.textContent = outcome === "win" ? "You Won!" : "Inning Over";
+    }
+    if (resultReasonEl) {
+      resultReasonEl.textContent = reason;
+    }
     finalRunsEl.textContent = String(state.runs);
     finalBestEl.textContent = String(bestScore);
     gameoverOverlay.classList.remove("hidden");
-    statusTipEl.textContent = "Inning over. Click Play Again to start a fresh inning.";
+    statusTipEl.textContent =
+      outcome === "win"
+        ? "Level 1 won! Press R or Play Again for a clean reset."
+        : "Inning over. Press R or Retry to start a fresh inning.";
     updateHUD();
     // Freeze HUD readout on completion
     state.hudFrozen = true;
@@ -425,7 +440,7 @@
 
       if (state.outs >= 3) {
         updateHUD();
-        endGame();
+        endGame("loss", "Three outs — thrown out reading the defense.");
         return;
       }
       // Return to Home after an out
@@ -450,11 +465,14 @@
         state.runs += 1;
         state.difficulty = 1 + state.runs * 0.35;
         showBanner("RUN SCORED! +1", "#f59e0b", 1.25);
-        statusTipEl.textContent = "Nice slide home! Next runner ready.";
+        statusTipEl.textContent = "Nice slide home! Level 1 goal reached.";
         if (state.runs > bestScore) {
           bestScore = state.runs;
           localStorage.setItem(BEST_KEY, String(bestScore));
         }
+        resetRunnerToBase(targetIdx);
+        endGame("win", "Scored a run by timing every base past the infield!");
+        return;
       } else {
         showBanner("SAFE!", "#22c55e", 0.85);
         statusTipEl.textContent = `Safe at ${BASES[targetIdx].name}! Read ${BASES[(targetIdx + 1) % 4].name} defender.`;
