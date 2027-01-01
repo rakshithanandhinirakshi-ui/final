@@ -73,6 +73,10 @@
       color: "#22c55e",
       timer: 0,
     },
+    tutorial: {
+      active: true,
+      hintDismissed: false,
+    },
   };
 
   function createDefenders() {
@@ -184,11 +188,13 @@
     state.particles = [];
     state.defenders = createDefenders();
     state.banner.timer = 0;
+    state.tutorial.active = true;
+    state.tutorial.hintDismissed = false;
     resetRunnerToBase(0);
 
     startOverlay.classList.add("hidden");
     gameoverOverlay.classList.add("hidden");
-    statusTipEl.textContent = "Read the defender at 1st. Tap or press Space when the lane turns green!";
+    statusTipEl.textContent = "Tutorial: Wait for the 1B lane to turn green, then tap or press Space.";
     updateHUD();
   }
 
@@ -269,6 +275,11 @@
       state.runner.safeFlash = 0.45;
       spawnDust(BASES[targetIdx].x, BASES[targetIdx].y, "#22c55e", 12);
 
+      if (state.tutorial.active) {
+        state.tutorial.active = false;
+        state.tutorial.hintDismissed = true;
+      }
+
       if (targetIdx === 0) {
         state.runs += 1;
         state.difficulty = 1 + state.runs * 0.35;
@@ -289,11 +300,18 @@
   function update(dt) {
     state.time += dt;
 
-    // Update defenders even on menu so the field feels alive
+    // Update defenders even on menu so the field feels alive.
+    // During the opening tutorial challenge, keep later hazards (2B, 3B, C) inactive.
     const speedScale = state.mode === "playing" ? 1 + (state.difficulty - 1) * 0.18 : 0.75;
     for (const d of state.defenders) {
-      d.phase += dt * d.speed * speedScale;
       const base = BASES[d.baseIndex];
+      const isInactiveHazard = state.mode === "playing" && state.tutorial.active && d.baseIndex !== 1;
+      if (isInactiveHazard) {
+        d.x = base.x + (d.baseIndex === 3 ? -34 : d.baseIndex === 2 ? 0 : 0);
+        d.y = base.y + (d.baseIndex === 0 ? 22 : d.baseIndex === 2 ? -30 : -10);
+        continue;
+      }
+      d.phase += dt * d.speed * speedScale;
       const swing = Math.sin(d.phase);
       const radius = (0.5 + 0.5 * Math.cos(d.phase * 0.9)) * d.patrolRadius;
       const angle = d.angleBase + swing * d.angleSwing;
@@ -306,9 +324,13 @@
       }
     }
 
-    // Pitcher windup cycle
-    state.pitcher.windupPhase += dt * (1.2 + state.difficulty * 0.08);
-    state.pitcher.alert = Math.sin(state.pitcher.windupPhase) > 0.35;
+    // Pitcher windup cycle (inactive during opening tutorial so player reads 1B cleanly)
+    if (state.mode === "playing" && state.tutorial.active) {
+      state.pitcher.alert = false;
+    } else {
+      state.pitcher.windupPhase += dt * (1.2 + state.difficulty * 0.08);
+      state.pitcher.alert = Math.sin(state.pitcher.windupPhase) > 0.35;
+    }
 
     if (state.mode === "playing") {
       if (state.runner.running) {
@@ -358,27 +380,60 @@
   }
 
   function drawField() {
-    // Outfield grass stripes
-    ctx.fillStyle = "#166534";
+    // Low-contrast background outfield grass (muted slate-green for strong foreground separation)
+    const grassGrad = ctx.createRadialGradient(CENTER.x, CENTER.y, 120, CENTER.x, CENTER.y, 560);
+    grassGrad.addColorStop(0, "#1f5f3c");
+    grassGrad.addColorStop(1, "#0f2e20");
+    ctx.fillStyle = grassGrad;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "rgba(255,255,255,0.035)";
+
+    // Subtle mowed grass stripes
+    ctx.fillStyle = "rgba(255,255,255,0.025)";
     for (let i = 0; i < W; i += 64) {
       ctx.fillRect(i, 0, 32, H);
     }
 
-    // Outfield dirt arc
+    // Muted stadium outfield wall & bleacher silhouette at the top
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
+    ctx.fillRect(0, 0, W, 52);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 52);
+    ctx.lineTo(W, 52);
+    ctx.stroke();
+    // Subtle outfield distance markers
+    ctx.fillStyle = "rgba(226, 232, 240, 0.35)";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("325 FT", 120, 42);
+    ctx.fillText("400 FT", W / 2, 42);
+    ctx.fillText("325 FT", W - 120, 42);
+    ctx.restore();
+
+    // Soft stadium light vignette (keeps focus on the playable diamond)
+    ctx.save();
+    const glow = ctx.createRadialGradient(CENTER.x, CENTER.y + 10, 40, CENTER.x, CENTER.y + 10, 320);
+    glow.addColorStop(0, "rgba(254, 243, 199, 0.08)");
+    glow.addColorStop(1, "rgba(15, 23, 42, 0.32)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // Outfield dirt warning track
     ctx.save();
     ctx.beginPath();
-    ctx.arc(CENTER.x, CENTER.y + 45, 295, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.arc(CENTER.x, CENTER.y + 42, 285, Math.PI * 1.12, Math.PI * 1.88);
     ctx.lineTo(CENTER.x + 250, H);
     ctx.lineTo(CENTER.x - 250, H);
     ctx.closePath();
-    ctx.fillStyle = "#854d0e";
-    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = "#784c27";
+    ctx.globalAlpha = 0.28;
     ctx.fill();
     ctx.restore();
 
-    // Infield dirt diamond
+    // High-contrast playable infield dirt diamond
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(BASES[0].x, BASES[0].y + 38);
@@ -386,9 +441,9 @@
     ctx.lineTo(BASES[2].x, BASES[2].y - 38);
     ctx.lineTo(BASES[3].x - 38, BASES[3].y);
     ctx.closePath();
-    ctx.fillStyle = "#b47b44";
+    ctx.fillStyle = "#d49a62";
     ctx.fill();
-    ctx.strokeStyle = "#925e2f";
+    ctx.strokeStyle = "#8c5729";
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.restore();
@@ -396,24 +451,24 @@
     // Inner grass
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(BASES[0].x, BASES[0].y - 36);
-    ctx.lineTo(BASES[1].x - 36, BASES[1].y);
-    ctx.lineTo(BASES[2].x, BASES[2].y + 36);
-    ctx.lineTo(BASES[3].x + 36, BASES[3].y);
+    ctx.moveTo(BASES[0].x, BASES[0].y - 34);
+    ctx.lineTo(BASES[1].x - 34, BASES[1].y);
+    ctx.lineTo(BASES[2].x, BASES[2].y + 34);
+    ctx.lineTo(BASES[3].x + 34, BASES[3].y);
     ctx.closePath();
-    ctx.fillStyle = "#15803d";
+    ctx.fillStyle = "#228b4f";
     ctx.fill();
     ctx.restore();
 
-    // Foul lines
+    // Crisp chalk foul lines
     ctx.save();
-    ctx.strokeStyle = "rgba(255,255,255,0.72)";
+    ctx.strokeStyle = "rgba(255,255,255,0.88)";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(BASES[0].x, BASES[0].y);
-    ctx.lineTo(BASES[1].x + 190, BASES[1].y - 190);
+    ctx.lineTo(BASES[1].x + 200, BASES[1].y - 200);
     ctx.moveTo(BASES[0].x, BASES[0].y);
-    ctx.lineTo(BASES[3].x - 190, BASES[3].y - 190);
+    ctx.lineTo(BASES[3].x - 200, BASES[3].y - 200);
     ctx.stroke();
     ctx.restore();
 
@@ -491,32 +546,36 @@
     const nextTarget = (state.runner.baseIndex + 1) % 4;
 
     for (const d of state.defenders) {
+      const isInactiveHazard = state.mode === "playing" && state.tutorial.active && d.baseIndex !== 1;
       const isNext = state.mode === "playing" && d.baseIndex === nextTarget;
       const gap = distToBase(d);
       const laneOpen = gap > 38;
 
-      // Coverage ring
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.coverageRadius * 0.72, 0, Math.PI * 2);
-      if (isNext) {
-        ctx.fillStyle = laneOpen ? "rgba(34, 197, 94, 0.16)" : "rgba(239, 68, 68, 0.22)";
-        ctx.strokeStyle = laneOpen ? "rgba(34, 197, 94, 0.85)" : "rgba(239, 68, 68, 0.9)";
-        ctx.lineWidth = 2.5;
-      } else {
-        ctx.fillStyle = "rgba(15, 23, 42, 0.12)";
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-        ctx.lineWidth = 1.5;
+      // Coverage ring (hidden for inactive tutorial hazards)
+      if (!isInactiveHazard) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.coverageRadius * 0.72, 0, Math.PI * 2);
+        if (isNext) {
+          ctx.fillStyle = laneOpen ? "rgba(34, 197, 94, 0.18)" : "rgba(239, 68, 68, 0.24)";
+          ctx.strokeStyle = laneOpen ? "rgba(34, 197, 94, 0.92)" : "rgba(239, 68, 68, 0.95)";
+          ctx.lineWidth = 2.5;
+        } else {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.12)";
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+          ctx.lineWidth = 1.5;
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
 
-      // Defender body
+      // Defender body (dimmed when inactive during tutorial)
       ctx.save();
+      ctx.globalAlpha = isInactiveHazard ? 0.38 : 1;
       ctx.beginPath();
       ctx.arc(d.x, d.y, 13, 0, Math.PI * 2);
-      ctx.fillStyle = "#1d4ed8";
+      ctx.fillStyle = isInactiveHazard ? "#475569" : "#1d4ed8";
       ctx.fill();
       ctx.strokeStyle = "#f8fafc";
       ctx.lineWidth = 2;
@@ -634,12 +693,40 @@
     ctx.restore();
   }
 
+  function drawTutorialHint() {
+    if (state.mode !== "playing" || !state.tutorial.active || state.tutorial.hintDismissed) {
+      return;
+    }
+    const midX = (BASES[0].x + BASES[1].x) / 2 + 12;
+    const midY = (BASES[0].y + BASES[1].y) / 2 + 44;
+    const bob = Math.sin(state.time * 4) * 3;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 2;
+    const boxW = 228;
+    const boxH = 34;
+    ctx.beginPath();
+    ctx.roundRect(midX - boxW / 2, midY - boxH / 2 + bob, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "700 12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("GREEN lane → Tap / Space to run!", midX, midY + bob + 0.5);
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawField();
     drawBases();
     drawDefenders();
     drawRunnerAndBall();
+    drawTutorialHint();
     drawBanner();
   }
 
