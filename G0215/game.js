@@ -627,7 +627,7 @@
     if (state.mode === "playing" && state.crossHazard.active) {
       state.crossHazard.phase += dt * 1.95;
       state.crossHazard.x = CENTER.x + Math.sin(state.crossHazard.phase) * 145;
-      state.crossHazard.y = CENTER.y + Math.sin(state.crossHazard.phase * 2) * 58;
+      state.crossHazard.y = CENTER.y + Math.sin(state.crossHazard.phase * 2) * 96;
 
       // Contact with the sweeping hazard while running causes a tag-out
       if (
@@ -1076,7 +1076,7 @@
     for (let i = 0; i <= 40; i++) {
       const p = (i / 40) * Math.PI * 2;
       const px = CENTER.x + Math.sin(p) * 145;
-      const py = CENTER.y + Math.sin(p * 2) * 58;
+      const py = CENTER.y + Math.sin(p * 2) * 96;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
