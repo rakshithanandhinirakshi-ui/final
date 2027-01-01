@@ -154,8 +154,16 @@ body {
   transition: opacity 0.2s ease;
 }
 
-.overlay.hidden {
-  display: none;
+.result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hidden {
+  display: none !important;
 }
 
 .panel {

@@ -5,6 +5,7 @@
   const startOverlay = document.getElementById("start-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const startBtn = document.getElementById("start-btn");
+  const nextLevelBtn = document.getElementById("next-level-btn");
   const restartBtn = document.getElementById("restart-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const retryBtn = document.getElementById("retry-btn");
@@ -95,8 +96,27 @@
   const BEST_KEY = "g0215_diamond_dash_best";
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
 
+  // Separate Level 1 & Level 2 configurations
+  const LEVEL_CONFIGS = {
+    1: {
+      name: "Level 1 — Infield Tutorial",
+      tutorialEnabled: true,
+      defenderSpeedMult: 1,
+      goalRuns: 1,
+      crossHazard: false,
+    },
+    2: {
+      name: "Level 2 — Relay Hazard",
+      tutorialEnabled: false,
+      defenderSpeedMult: 1.25,
+      goalRuns: 2,
+      crossHazard: true,
+    },
+  };
+
   const state = {
     mode: "menu", // "menu" | "playing" | "gameover"
+    level: 1,
     paused: false,
     hudFrozen: false,
     runs: 0,
@@ -105,6 +125,13 @@
     difficulty: 1,
     time: 0,
     simTime: 0, // elapsed simulation clock (stops on pause)
+    crossHazard: {
+      x: CENTER.x,
+      y: CENTER.y - 75,
+      phase: 0,
+      radius: 15,
+      active: false,
+    },
     runner: {
       id: "runner",
       shape: "circle",
@@ -241,8 +268,11 @@
 
   function updateHUD() {
     if (state.hudFrozen) return;
+    const cfg = LEVEL_CONFIGS[state.level] || LEVEL_CONFIGS[1];
     if (goalEl) {
-      goalEl.textContent = state.tutorial.active ? "TUT 0/1" : `${state.runner.baseIndex}/4`;
+      goalEl.textContent = state.tutorial.active
+        ? "TUT 0/1"
+        : `L${state.level} ${state.runs}/${cfg.goalRuns}`;
     }
     runsEl.textContent = String(state.runs);
     outsEl.textContent = `${state.outs} / 3`;
@@ -313,28 +343,41 @@
     }
   }
 
-  function startGame() {
+  function startGame(targetLevel = 1) {
+    const level = LEVEL_CONFIGS[targetLevel] ? targetLevel : 1;
+    const cfg = LEVEL_CONFIGS[level];
+
+    state.level = level;
     state.mode = "playing";
     state.paused = false;
     state.hudFrozen = false;
     state.runs = 0;
     state.outs = 0;
     state.streak = 0;
-    state.difficulty = 1;
+    state.difficulty = level === 2 ? 1.4 : 1;
     state.time = 0;
     state.simTime = 0;
     state.scheduledEvents = [];
     state.ball.active = false;
     state.particles = [];
     state.banner.timer = 0;
-    state.tutorial.active = true;
-    state.tutorial.hintDismissed = false;
+    state.tutorial.active = cfg.tutorialEnabled;
+    state.tutorial.hintDismissed = !cfg.tutorialEnabled;
+    state.crossHazard.active = cfg.crossHazard;
+    state.crossHazard.phase = 0;
+    state.crossHazard.x = CENTER.x;
+    state.crossHazard.y = CENTER.y - 75;
     resetAllObjects();
     syncObjectStates();
 
     startOverlay.classList.add("hidden");
     gameoverOverlay.classList.add("hidden");
-    statusTipEl.textContent = "Tutorial: Wait for the 1B lane to turn green, then tap or press Space.";
+    if (nextLevelBtn) {
+      nextLevelBtn.classList.add("hidden");
+    }
+    statusTipEl.textContent = cfg.tutorialEnabled
+      ? "Tutorial: Wait for the 1B lane to turn green, then tap or press Space."
+      : "Level 2: Avoid the roaming Shortstop (SS) hazard and score 2 runs!";
     updateHUD();
   }
 
@@ -354,13 +397,21 @@
       localStorage.setItem(BEST_KEY, String(bestScore));
     }
     if (resultEyebrowEl) {
-      resultEyebrowEl.textContent = outcome === "win" ? "Level 1 Complete" : "Three Outs";
+      resultEyebrowEl.textContent =
+        outcome === "win" ? `Level ${state.level} Complete` : "Three Outs";
     }
     if (resultTitleEl) {
       resultTitleEl.textContent = outcome === "win" ? "You Won!" : "Inning Over";
     }
     if (resultReasonEl) {
       resultReasonEl.textContent = reason;
+    }
+    if (nextLevelBtn) {
+      if (outcome === "win" && state.level === 1) {
+        nextLevelBtn.classList.remove("hidden");
+      } else {
+        nextLevelBtn.classList.add("hidden");
+      }
     }
     finalRunsEl.textContent = String(state.runs);
     finalBestEl.textContent = String(bestScore);
@@ -462,17 +513,26 @@
       }
 
       if (targetIdx === 0) {
+        const cfg = LEVEL_CONFIGS[state.level] || LEVEL_CONFIGS[1];
         state.runs += 1;
         state.difficulty = 1 + state.runs * 0.35;
         showBanner("RUN SCORED! +1", "#f59e0b", 1.25);
-        statusTipEl.textContent = "Nice slide home! Level 1 goal reached.";
         if (state.runs > bestScore) {
           bestScore = state.runs;
           localStorage.setItem(BEST_KEY, String(bestScore));
         }
         resetRunnerToBase(targetIdx);
-        endGame("win", "Scored a run by timing every base past the infield!");
-        return;
+        if (state.runs >= cfg.goalRuns) {
+          statusTipEl.textContent = `Nice slide home! Level ${state.level} goal reached.`;
+          endGame(
+            "win",
+            state.level === 1
+              ? "Scored a run by timing every base past the infield!"
+              : "Cleared Level 2 by reading both defenders and the Shortstop hazard!"
+          );
+          return;
+        }
+        statusTipEl.textContent = `Run ${state.runs}/${cfg.goalRuns} scored! Keep reading the infield.`;
       } else {
         showBanner("SAFE!", "#22c55e", 0.85);
         statusTipEl.textContent = `Safe at ${BASES[targetIdx].name}! Read ${BASES[(targetIdx + 1) % 4].name} defender.`;
@@ -498,7 +558,11 @@
 
     // Update defenders even on menu so the field feels alive.
     // During the opening tutorial challenge, keep later hazards (2B, 3B, C) inactive.
-    const speedScale = state.mode === "playing" ? 1 + (state.difficulty - 1) * 0.18 : 0.75;
+    const cfg = LEVEL_CONFIGS[state.level] || LEVEL_CONFIGS[1];
+    const speedScale =
+      state.mode === "playing"
+        ? cfg.defenderSpeedMult * (1 + (state.difficulty - 1) * 0.18)
+        : 0.75;
     for (const d of state.defenders) {
       const base = BASES[d.baseIndex];
       const isInactiveHazard = state.mode === "playing" && state.tutorial.active && d.baseIndex !== 1;
@@ -556,6 +620,30 @@
             color: "#e2b98a",
           });
         }
+      }
+    }
+
+    // Level 2 competing infield hazard: sweeping Shortstop (SS)
+    if (state.mode === "playing" && state.crossHazard.active) {
+      state.crossHazard.phase += dt * 1.95;
+      state.crossHazard.x = CENTER.x + Math.sin(state.crossHazard.phase) * 145;
+      state.crossHazard.y = CENTER.y + Math.sin(state.crossHazard.phase * 2) * 58;
+
+      // Contact with the sweeping hazard while running causes a tag-out
+      if (
+        state.runner.running &&
+        circlesOverlap(
+          state.runner.x,
+          state.runner.y,
+          state.runner.radius,
+          state.crossHazard.x,
+          state.crossHazard.y,
+          state.crossHazard.radius
+        )
+      ) {
+        state.ball.active = true;
+        state.ball.progress = 1;
+        resolveBaseAttempt();
       }
     }
 
@@ -976,11 +1064,58 @@
     ctx.restore();
   }
 
+  function drawCrossHazard() {
+    if (state.mode !== "playing" || !state.crossHazard.active) return;
+
+    // Dashed sweep lane indicator (Level 2 visual distinction)
+    ctx.save();
+    ctx.strokeStyle = "rgba(249, 115, 22, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const p = (i / 40) * Math.PI * 2;
+      const px = CENTER.x + Math.sin(p) * 145;
+      const py = CENTER.y + Math.sin(p * 2) * 58;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Roaming Shortstop (SS) hazard
+    const h = state.crossHazard;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.radius + 9, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(249, 115, 22, 0.2)";
+    ctx.strokeStyle = "rgba(249, 115, 22, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#ea580c";
+    ctx.fill();
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SS", h.x, h.y + 0.5);
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawField();
     drawBases();
     drawDefenders();
+    drawCrossHazard();
     drawRunnerAndBall();
     drawTutorialHint();
     drawBanner();
@@ -1026,8 +1161,13 @@
         togglePause();
         break;
       case "retry":
+        startGame(state.level);
+        break;
       case "start":
-        startGame();
+        startGame(1);
+        break;
+      case "next":
+        startGame(2);
         break;
       default:
         break;
@@ -1041,6 +1181,9 @@
 
   // Controls
   startBtn.addEventListener("click", () => dispatchAction("start"));
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", () => dispatchAction("next"));
+  }
   restartBtn.addEventListener("click", () => dispatchAction("retry"));
   if (pauseBtn) {
     pauseBtn.addEventListener("click", () => dispatchAction("pause"));
