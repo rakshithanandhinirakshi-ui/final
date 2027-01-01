@@ -24,10 +24,66 @@
   const CENTER = { x: W / 2, y: H / 2 + 12 };
   const RADIUS = 165;
   const BASES = [
-    { name: "Home", x: CENTER.x, y: CENTER.y + RADIUS },
-    { name: "1st", x: CENTER.x + RADIUS, y: CENTER.y },
-    { name: "2nd", x: CENTER.x, y: CENTER.y - RADIUS },
-    { name: "3rd", x: CENTER.x - RADIUS, y: CENTER.y },
+    {
+      id: "base-0",
+      name: "Home",
+      shape: "diamond",
+      size: 24,
+      x: CENTER.x,
+      y: CENTER.y + RADIUS,
+      startX: CENTER.x,
+      startY: CENTER.y + RADIUS,
+      resetX: CENTER.x,
+      resetY: CENTER.y + RADIUS,
+      startState: "completed",
+      resetState: "completed",
+      state: "completed",
+    },
+    {
+      id: "base-1",
+      name: "1st",
+      shape: "diamond",
+      size: 24,
+      x: CENTER.x + RADIUS,
+      y: CENTER.y,
+      startX: CENTER.x + RADIUS,
+      startY: CENTER.y,
+      resetX: CENTER.x + RADIUS,
+      resetY: CENTER.y,
+      startState: "selected",
+      resetState: "selected",
+      state: "selected",
+    },
+    {
+      id: "base-2",
+      name: "2nd",
+      shape: "diamond",
+      size: 24,
+      x: CENTER.x,
+      y: CENTER.y - RADIUS,
+      startX: CENTER.x,
+      startY: CENTER.y - RADIUS,
+      resetX: CENTER.x,
+      resetY: CENTER.y - RADIUS,
+      startState: "idle",
+      resetState: "idle",
+      state: "idle",
+    },
+    {
+      id: "base-3",
+      name: "3rd",
+      shape: "diamond",
+      size: 24,
+      x: CENTER.x - RADIUS,
+      y: CENTER.y,
+      startX: CENTER.x - RADIUS,
+      startY: CENTER.y,
+      resetX: CENTER.x - RADIUS,
+      resetY: CENTER.y,
+      startState: "idle",
+      resetState: "idle",
+      state: "idle",
+    },
   ];
 
   const BEST_KEY = "g0215_diamond_dash_best";
@@ -41,6 +97,9 @@
     difficulty: 1,
     time: 0,
     runner: {
+      id: "runner",
+      shape: "circle",
+      radius: 14,
       baseIndex: 0,
       targetIndex: 1,
       running: false,
@@ -48,6 +107,13 @@
       speed: 2.15,
       x: BASES[0].x,
       y: BASES[0].y,
+      startX: BASES[0].x,
+      startY: BASES[0].y,
+      resetX: BASES[0].x,
+      resetY: BASES[0].y,
+      startBaseIndex: 0,
+      resetBaseIndex: 0,
+      state: "idle", // "idle" | "selected" | "completed"
       safeFlash: 0,
       outFlash: 0,
     },
@@ -80,57 +146,84 @@
   };
 
   function createDefenders() {
-    // Each defender guards a base and patrols back and forth along an arc
-    return [
-      {
-        label: "1B",
-        baseIndex: 1,
-        x: BASES[1].x,
-        y: BASES[1].y,
-        phase: 0.4,
-        speed: 1.55,
-        patrolRadius: 68,
-        angleBase: Math.PI * 0.72,
-        angleSwing: 0.62,
-        coverageRadius: 48,
-      },
-      {
-        label: "2B",
-        baseIndex: 2,
-        x: BASES[2].x,
-        y: BASES[2].y,
-        phase: 1.8,
-        speed: 1.85,
-        patrolRadius: 74,
-        angleBase: Math.PI * 0.5,
-        angleSwing: 0.75,
-        coverageRadius: 50,
-      },
-      {
-        label: "3B",
-        baseIndex: 3,
-        x: BASES[3].x,
-        y: BASES[3].y,
-        phase: 3.1,
-        speed: 1.7,
-        patrolRadius: 68,
-        angleBase: Math.PI * 0.28,
-        angleSwing: 0.62,
-        coverageRadius: 48,
-      },
-      {
-        label: "C",
-        baseIndex: 0,
-        x: BASES[0].x,
-        y: BASES[0].y + 24,
-        phase: 4.2,
-        speed: 1.4,
-        patrolRadius: 42,
-        angleBase: Math.PI * 0.5,
-        angleSwing: 0.85,
-        coverageRadius: 44,
-      },
+    // Each defender guards a base with explicit position, shape, start, and reset values
+    const specs = [
+      { label: "1B", baseIndex: 1, phase: 0.4, speed: 1.55, patrolRadius: 68, angleBase: Math.PI * 0.72, angleSwing: 0.62, coverageRadius: 48 },
+      { label: "2B", baseIndex: 2, phase: 1.8, speed: 1.85, patrolRadius: 74, angleBase: Math.PI * 0.5, angleSwing: 0.75, coverageRadius: 50 },
+      { label: "3B", baseIndex: 3, phase: 3.1, speed: 1.7, patrolRadius: 68, angleBase: Math.PI * 0.28, angleSwing: 0.62, coverageRadius: 48 },
+      { label: "C", baseIndex: 0, phase: 4.2, speed: 1.4, patrolRadius: 42, angleBase: Math.PI * 0.5, angleSwing: 0.85, coverageRadius: 44 },
     ];
+    return specs.map((s) => {
+      const b = BASES[s.baseIndex];
+      return {
+        id: `def-${s.label}`,
+        label: s.label,
+        baseIndex: s.baseIndex,
+        shape: "circle",
+        radius: 13,
+        x: b.x,
+        y: b.y,
+        startX: b.x,
+        startY: b.y,
+        resetX: b.x,
+        resetY: b.y,
+        phase: s.phase,
+        startPhase: s.phase,
+        resetPhase: s.phase,
+        speed: s.speed,
+        patrolRadius: s.patrolRadius,
+        angleBase: s.angleBase,
+        angleSwing: s.angleSwing,
+        coverageRadius: s.coverageRadius,
+        state: s.baseIndex === 1 ? "selected" : "idle",
+      };
+    });
+  }
+
+  function resetAllObjects() {
+    for (const b of BASES) {
+      b.x = b.resetX;
+      b.y = b.resetY;
+      b.state = b.resetState;
+    }
+    state.defenders = createDefenders();
+    state.runner.x = state.runner.resetX;
+    state.runner.y = state.runner.resetY;
+    state.runner.baseIndex = state.runner.resetBaseIndex;
+    state.runner.targetIndex = 1;
+    state.runner.running = false;
+    state.runner.progress = 0;
+    state.runner.state = "idle";
+    state.runner.safeFlash = 0;
+    state.runner.outFlash = 0;
+  }
+
+  function syncObjectStates() {
+    const nextIdx = (state.runner.baseIndex + 1) % 4;
+    for (let i = 0; i < BASES.length; i++) {
+      if (i === nextIdx && !state.runner.running) {
+        BASES[i].state = "selected";
+      } else if (i === state.runner.targetIndex && state.runner.running) {
+        BASES[i].state = "selected";
+      } else if (i <= state.runner.baseIndex && state.runner.baseIndex > 0) {
+        BASES[i].state = "completed";
+      } else if (i === 0 && state.runner.baseIndex === 0) {
+        BASES[i].state = "completed";
+      } else {
+        BASES[i].state = "idle";
+      }
+    }
+    for (const d of state.defenders) {
+      const isInactiveHazard = state.mode === "playing" && state.tutorial.active && d.baseIndex !== 1;
+      if (isInactiveHazard) {
+        d.state = "idle";
+      } else if (d.baseIndex === nextIdx) {
+        d.state = "selected";
+      } else {
+        d.state = "idle";
+      }
+    }
+    state.runner.state = state.runner.running ? "selected" : state.runner.safeFlash > 0 ? "completed" : "idle";
   }
 
   state.defenders = createDefenders();
@@ -190,7 +283,8 @@
     state.banner.timer = 0;
     state.tutorial.active = true;
     state.tutorial.hintDismissed = false;
-    resetRunnerToBase(0);
+    resetAllObjects();
+    syncObjectStates();
 
     startOverlay.classList.add("hidden");
     gameoverOverlay.classList.add("hidden");
@@ -366,6 +460,7 @@
     if (state.runner.safeFlash > 0) state.runner.safeFlash = Math.max(0, state.runner.safeFlash - dt);
     if (state.runner.outFlash > 0) state.runner.outFlash = Math.max(0, state.runner.outFlash - dt);
     if (state.banner.timer > 0) state.banner.timer = Math.max(0, state.banner.timer - dt);
+    syncObjectStates();
 
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
@@ -523,17 +618,51 @@
   function drawBases() {
     for (let i = 0; i < BASES.length; i++) {
       const b = BASES[i];
+      const half = b.size / 2;
+
+      // Selection halo for active target base ("selected" state)
+      if (state.mode === "playing" && b.state === "selected") {
+        const pulse = 5 + Math.sin(state.time * 7) * 3;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-half - pulse, -half - pulse, b.size + pulse * 2, b.size + pulse * 2);
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = i === 0 ? "#fef3c7" : "#f8fafc";
-      ctx.strokeStyle = "#0f172a";
+      // Distinct fills for idle / selected / completed states
+      if (b.state === "completed") {
+        ctx.fillStyle = "#86efac";
+        ctx.strokeStyle = "#14532d";
+      } else if (b.state === "selected") {
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#b45309";
+      } else {
+        ctx.fillStyle = i === 0 ? "#fef3c7" : "#f8fafc";
+        ctx.strokeStyle = "#0f172a";
+      }
       ctx.lineWidth = 2.5;
-      ctx.fillRect(-12, -12, 24, 24);
-      ctx.strokeRect(-12, -12, 24, 24);
+      ctx.fillRect(-half, -half, b.size, b.size);
+      ctx.strokeRect(-half, -half, b.size, b.size);
       ctx.restore();
 
-      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      // Checkmark marker for completed bases
+      if (state.mode === "playing" && b.state === "completed") {
+        ctx.save();
+        ctx.fillStyle = "#14532d";
+        ctx.font = "900 12px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✓", b.x, b.y + 0.5);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = b.state === "selected" ? "#fde047" : "rgba(15, 23, 42, 0.78)";
       ctx.font = "700 11px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
