@@ -355,8 +355,16 @@
     return Math.hypot(defender.x - b.x, defender.y - b.y);
   }
 
+  // Sprite-bounds circle overlap check (in logical 960x540 canvas coordinates)
+  function circlesOverlap(ax, ay, ar, bx, by, br) {
+    const dx = ax - bx;
+    const dy = ay - by;
+    const r = ar + br;
+    return dx * dx + dy * dy <= r * r;
+  }
+
   function triggerRun() {
-    if (state.mode !== "playing") return;
+    if (state.mode !== "playing" || state.paused) return;
     if (state.runner.running) return;
 
     const targetIdx = (state.runner.baseIndex + 1) % 4;
@@ -364,6 +372,7 @@
     const gap = defender ? distToBase(defender) : 60;
 
     state.runner.running = true;
+    state.runner.attemptResolved = false;
     state.runner.targetIndex = targetIdx;
     state.runner.progress = 0;
     state.runner.speed = 2.05 + Math.min(state.difficulty * 0.08, 0.7);
@@ -386,6 +395,10 @@
   }
 
   function resolveBaseAttempt() {
+    // Prevent double credit or double out for the same base attempt
+    if (state.runner.attemptResolved || !state.runner.running) return;
+    state.runner.attemptResolved = true;
+
     const targetIdx = state.runner.targetIndex;
     const ballArrivedFirst = state.ball.active && state.ball.progress >= 1;
 
