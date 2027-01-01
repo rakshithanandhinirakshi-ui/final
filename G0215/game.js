@@ -129,6 +129,8 @@
       x: CENTER.x,
       y: CENTER.y - 75,
       phase: 0,
+      cycleTime: 0, // 0-1.2s warning, 1.2-2.8s active, 2.8-4.0s recovery
+      mode: "warning", // "warning" | "active" | "recovery"
       radius: 15,
       active: false,
     },
@@ -365,6 +367,8 @@
     state.tutorial.hintDismissed = !cfg.tutorialEnabled;
     state.crossHazard.active = cfg.crossHazard;
     state.crossHazard.phase = 0;
+    state.crossHazard.cycleTime = 0;
+    state.crossHazard.mode = "warning";
     state.crossHazard.x = CENTER.x;
     state.crossHazard.y = CENTER.y - 75;
     resetAllObjects();
@@ -624,13 +628,20 @@
     }
 
     // Level 2 competing infield hazard: sweeping Shortstop (SS)
+    // 4.0s cycle: 0.0-1.2s warning | 1.2-2.8s active | 2.8-4.0s recovery
     if (state.mode === "playing" && state.crossHazard.active) {
-      state.crossHazard.phase += dt * 1.95;
+      state.crossHazard.cycleTime = (state.crossHazard.cycleTime + dt) % 4.0;
+      const ct = state.crossHazard.cycleTime;
+      state.crossHazard.mode = ct < 1.2 ? "warning" : ct < 2.8 ? "active" : "recovery";
+
+      const moveScale = state.crossHazard.mode === "active" ? 1.95 : 0.65;
+      state.crossHazard.phase += dt * moveScale;
       state.crossHazard.x = CENTER.x + Math.sin(state.crossHazard.phase) * 145;
       state.crossHazard.y = CENTER.y + Math.sin(state.crossHazard.phase * 2) * 96;
 
-      // Contact with the sweeping hazard while running causes a tag-out
+      // Only active interval can tag the runner out
       if (
+        state.crossHazard.mode === "active" &&
         state.runner.running &&
         circlesOverlap(
           state.runner.x,
@@ -1083,30 +1094,46 @@
     ctx.stroke();
     ctx.restore();
 
-    // Roaming Shortstop (SS) hazard
+    // Roaming Shortstop (SS) hazard with distinct warning / active / recovery visuals
     const h = state.crossHazard;
     ctx.save();
     ctx.beginPath();
     ctx.arc(h.x, h.y, h.radius + 9, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(249, 115, 22, 0.2)";
-    ctx.strokeStyle = "rgba(249, 115, 22, 0.9)";
-    ctx.lineWidth = 2;
+    if (h.mode === "warning") {
+      ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.95)";
+      ctx.setLineDash([4, 4]);
+    } else if (h.mode === "active") {
+      ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.98)";
+    } else {
+      ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+      ctx.strokeStyle = "rgba(34, 197, 94, 0.75)";
+      ctx.setLineDash([6, 4]);
+    }
+    ctx.lineWidth = 2.5;
     ctx.fill();
     ctx.stroke();
+    ctx.setLineDash([]);
 
     ctx.beginPath();
     ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
-    ctx.fillStyle = "#ea580c";
+    ctx.fillStyle = h.mode === "warning" ? "#eab308" : h.mode === "active" ? "#dc2626" : "#475569";
     ctx.fill();
     ctx.strokeStyle = "#fef3c7";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = h.mode === "warning" ? "#0f172a" : "#ffffff";
     ctx.font = "800 10px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("SS", h.x, h.y + 0.5);
+
+    // Compact phase label
+    ctx.font = "700 9px Segoe UI, sans-serif";
+    ctx.fillStyle = h.mode === "warning" ? "#fde047" : h.mode === "active" ? "#fca5a5" : "#86efac";
+    ctx.fillText(h.mode.toUpperCase(), h.x, h.y - h.radius - 13);
     ctx.restore();
   }
 
