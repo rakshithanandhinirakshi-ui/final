@@ -96,6 +96,12 @@
   const BEST_KEY = "g0215_diamond_dash_best";
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
 
+  // Respect user's reduced-motion preference
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   // Separate Level 1 & Level 2 configurations
   const LEVEL_CONFIGS = {
     1: {
@@ -163,6 +169,7 @@
       state: "idle", // "idle" | "selected" | "completed"
       safeFlash: 0,
       outFlash: 0,
+      invalidFlash: 0,
     },
     ball: {
       active: false,
@@ -455,7 +462,11 @@
 
   function triggerRun() {
     if (state.mode !== "playing" || state.paused) return;
-    if (state.runner.running) return;
+    if (state.runner.running) {
+      // Distinct invalid-action cue when spamming run mid-sprint
+      state.runner.invalidFlash = 0.25;
+      return;
+    }
 
     const targetIdx = (state.runner.baseIndex + 1) % 4;
     const defender = state.defenders.find((d) => d.baseIndex === targetIdx);
@@ -688,6 +699,7 @@
 
     if (state.runner.safeFlash > 0) state.runner.safeFlash = Math.max(0, state.runner.safeFlash - dt);
     if (state.runner.outFlash > 0) state.runner.outFlash = Math.max(0, state.runner.outFlash - dt);
+    if (state.runner.invalidFlash > 0) state.runner.invalidFlash = Math.max(0, state.runner.invalidFlash - dt);
     if (state.banner.timer > 0) state.banner.timer = Math.max(0, state.banner.timer - dt);
     syncObjectStates();
 
@@ -986,10 +998,38 @@
       ctx.restore();
     }
 
-    // Runner
+    // Runner (aligned to collision radius = state.runner.radius)
     ctx.save();
+    const shakeX =
+      !prefersReducedMotion && state.runner.outFlash > 0
+        ? Math.sin(state.time * 55) * 4
+        : !prefersReducedMotion && state.runner.invalidFlash > 0
+          ? Math.sin(state.time * 45) * 2.5
+          : 0;
+    const rx = state.runner.x + shakeX;
+    const ry = state.runner.y;
+
+    // Distinct success outline
+    if (state.runner.safeFlash > 0) {
+      const expand = prefersReducedMotion ? 5 : (1 - state.runner.safeFlash / 0.45) * 14 + 4;
+      ctx.beginPath();
+      ctx.arc(rx, ry, state.runner.radius + expand, 0, Math.PI * 2);
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Distinct invalid-action / out outline cue
+    if (state.runner.outFlash > 0 || state.runner.invalidFlash > 0) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, state.runner.radius + 7, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
     ctx.beginPath();
-    ctx.arc(state.runner.x, state.runner.y, 14, 0, Math.PI * 2);
+    ctx.arc(rx, ry, state.runner.radius, 0, Math.PI * 2);
     ctx.fillStyle =
       state.runner.outFlash > 0
         ? "#ef4444"
@@ -1004,7 +1044,7 @@
     ctx.font = "800 10px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("YOU", state.runner.x, state.runner.y + 0.5);
+    ctx.fillText("YOU", rx, ry + 0.5);
     ctx.restore();
 
     // Thrown ball
