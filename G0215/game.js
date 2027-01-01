@@ -404,6 +404,8 @@
   }
 
   function endGame(outcome = "loss", reason = "Three outs — thrown out reading the defense.") {
+    // Ensure only one result overlay ever appears per run
+    if (state.mode === "gameover") return;
     state.mode = "gameover";
     if (state.runs > bestScore) {
       bestScore = state.runs;
@@ -482,7 +484,17 @@
     statusTipEl.textContent = `Sprinting to ${BASES[targetIdx].name}!`;
   }
 
-  function resolveBaseAttempt() {
+  function checkFinalVictory() {
+    const cfg = LEVEL_CONFIGS[state.level] || LEVEL_CONFIGS[1];
+    const maxOuts = cfg.maxOuts || 3;
+    if (state.outs >= maxOuts) return false;
+    if (state.level === 1) {
+      return !state.tutorial.active && state.runs >= cfg.goalRuns;
+    }
+    return state.runs >= cfg.goalRuns;
+  }
+
+  function resolveBaseAttempt(outReason = "Three outs — thrown out reading the defense.") {
     // Prevent double credit or double out for the same base attempt
     if (state.runner.attemptResolved || !state.runner.running) return;
     state.runner.attemptResolved = true;
@@ -502,9 +514,10 @@
       showBanner("OUT!", "#ef4444", 1.1);
       statusTipEl.textContent = `Thrown out at ${BASES[targetIdx].name}! Wait for the defender to drift away.`;
 
-      if (state.outs >= 3) {
+      const maxOuts = (LEVEL_CONFIGS[state.level] || LEVEL_CONFIGS[1]).maxOuts || 3;
+      if (state.outs >= maxOuts) {
         updateHUD();
-        endGame("loss", "Three outs — thrown out reading the defense.");
+        endGame("loss", outReason);
         return;
       }
       // Return to Home after an out
@@ -535,7 +548,7 @@
           localStorage.setItem(BEST_KEY, String(bestScore));
         }
         resetRunnerToBase(targetIdx);
-        if (state.runs >= cfg.goalRuns) {
+        if (checkFinalVictory()) {
           statusTipEl.textContent = `Nice slide home! Level ${state.level} goal reached.`;
           endGame(
             "win",
@@ -669,7 +682,7 @@
       ) {
         state.ball.active = true;
         state.ball.progress = 1;
-        resolveBaseAttempt();
+        resolveBaseAttempt("Three outs — tagged out by the Level 2 Shortstop (SS) hazard!");
       }
     }
 
