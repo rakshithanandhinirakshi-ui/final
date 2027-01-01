@@ -147,6 +147,8 @@
       active: true,
       hintDismissed: false,
     },
+    // One-shot timed changes keyed by id, evaluated against state.simTime (stops on pause)
+    scheduledEvents: [],
   };
 
   function createDefenders() {
@@ -280,6 +282,28 @@
     updateHUD();
   }
 
+  function scheduleEvent(id, delaySec, callback) {
+    if (state.scheduledEvents.some((ev) => ev.id === id)) {
+      return false;
+    }
+    state.scheduledEvents.push({
+      id,
+      deadline: state.simTime + delaySec,
+      callback,
+    });
+    return true;
+  }
+
+  function processScheduledEvents() {
+    for (let i = state.scheduledEvents.length - 1; i >= 0; i--) {
+      const ev = state.scheduledEvents[i];
+      if (state.simTime >= ev.deadline) {
+        state.scheduledEvents.splice(i, 1);
+        ev.callback();
+      }
+    }
+  }
+
   function startGame() {
     state.mode = "playing";
     state.paused = false;
@@ -289,6 +313,7 @@
     state.difficulty = 1;
     state.time = 0;
     state.simTime = 0;
+    state.scheduledEvents = [];
     state.ball.active = false;
     state.particles = [];
     state.banner.timer = 0;
@@ -392,6 +417,11 @@
       if (state.tutorial.active) {
         state.tutorial.active = false;
         state.tutorial.hintDismissed = true;
+        scheduleEvent("tutorial-complete-tip", 0.35, () => {
+          if (state.mode === "playing") {
+            statusTipEl.textContent = "Tutorial complete! Full infield defense is now active.";
+          }
+        });
       }
 
       if (targetIdx === 0) {
@@ -423,6 +453,7 @@
       if (timeEl) {
         timeEl.textContent = `${state.simTime.toFixed(1)}s`;
       }
+      processScheduledEvents();
     }
 
     // Update defenders even on menu so the field feels alive.
