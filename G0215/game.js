@@ -6,11 +6,13 @@
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const startBtn = document.getElementById("start-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const pauseBtn = document.getElementById("pause-btn");
   const retryBtn = document.getElementById("retry-btn");
 
   const runsEl = document.getElementById("runs-value");
   const outsEl = document.getElementById("outs-value");
   const streakEl = document.getElementById("streak-value");
+  const timeEl = document.getElementById("time-value");
   const bestEl = document.getElementById("best-value");
   const finalRunsEl = document.getElementById("final-runs");
   const finalBestEl = document.getElementById("final-best");
@@ -91,11 +93,13 @@
 
   const state = {
     mode: "menu", // "menu" | "playing" | "gameover"
+    paused: false,
     runs: 0,
     outs: 0,
     streak: 0,
     difficulty: 1,
     time: 0,
+    simTime: 0, // elapsed simulation clock (stops on pause)
     runner: {
       id: "runner",
       shape: "circle",
@@ -232,7 +236,13 @@
     runsEl.textContent = String(state.runs);
     outsEl.textContent = `${state.outs} / 3`;
     streakEl.textContent = String(state.streak);
+    if (timeEl) {
+      timeEl.textContent = `${state.simTime.toFixed(1)}s`;
+    }
     bestEl.textContent = String(bestScore);
+    if (pauseBtn) {
+      pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+    }
     const nextIdx = (state.runner.baseIndex + 1) % 4;
     nextBaseLabelEl.textContent = BASES[nextIdx].name;
   }
@@ -272,14 +282,15 @@
 
   function startGame() {
     state.mode = "playing";
+    state.paused = false;
     state.runs = 0;
     state.outs = 0;
     state.streak = 0;
     state.difficulty = 1;
     state.time = 0;
+    state.simTime = 0;
     state.ball.active = false;
     state.particles = [];
-    state.defenders = createDefenders();
     state.banner.timer = 0;
     state.tutorial.active = true;
     state.tutorial.hintDismissed = false;
@@ -289,6 +300,15 @@
     startOverlay.classList.add("hidden");
     gameoverOverlay.classList.add("hidden");
     statusTipEl.textContent = "Tutorial: Wait for the 1B lane to turn green, then tap or press Space.";
+    updateHUD();
+  }
+
+  function togglePause() {
+    if (state.mode !== "playing") return;
+    state.paused = !state.paused;
+    statusTipEl.textContent = state.paused
+      ? "Paused — clock stopped. Press P, Esc, or Resume to continue."
+      : "Resumed — read the defender and time your run!";
     updateHUD();
   }
 
@@ -392,7 +412,18 @@
   }
 
   function update(dt) {
+    // Stop elapsed simulation clock and motion while paused
+    if (state.mode === "playing" && state.paused) {
+      return;
+    }
+
     state.time += dt;
+    if (state.mode === "playing") {
+      state.simTime += dt;
+      if (timeEl) {
+        timeEl.textContent = `${state.simTime.toFixed(1)}s`;
+      }
+    }
 
     // Update defenders even on menu so the field feels alive.
     // During the opening tutorial challenge, keep later hazards (2B, 3B, C) inactive.
@@ -849,6 +880,31 @@
     ctx.restore();
   }
 
+  function drawPauseOverlay() {
+    if (state.mode !== "playing" || !state.paused) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.58)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(30, 41, 59, 0.94)";
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 170, H / 2 - 42, 340, 84, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 22px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PAUSED", W / 2, H / 2 - 10);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "600 13px Segoe UI, sans-serif";
+    ctx.fillText("Press P / Esc or Resume to continue", W / 2, H / 2 + 18);
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawField();
@@ -857,6 +913,7 @@
     drawRunnerAndBall();
     drawTutorialHint();
     drawBanner();
+    drawPauseOverlay();
   }
 
   // Single requestAnimationFrame loop
@@ -882,26 +939,83 @@
     return { x, y, inside };
   }
 
-  // Controls
-  startBtn.addEventListener("click", startGame);
-  restartBtn.addEventListener("click", startGame);
-  if (retryBtn) {
-    retryBtn.addEventListener("click", startGame);
+  // Unified input state (cleared on window blur)
+  const heldKeys = new Set();
+  let pointerHeld = false;
+
+  // Map both keyboard and pointer inputs to the exact same game actions
+  function dispatchAction(action) {
+    switch (action) {
+      case "run":
+        if (state.mode === "playing" && !state.paused) {
+          triggerRun();
+        }
+        break;
+      case "pause":
+        togglePause();
+        break;
+      case "retry":
+      case "start":
+        startGame();
+        break;
+      default:
+        break;
+    }
   }
+
+  function clearHeldInputs() {
+    heldKeys.clear();
+    pointerHeld = false;
+  }
+
+  // Controls
+  startBtn.addEventListener("click", () => dispatchAction("start"));
+  restartBtn.addEventListener("click", () => dispatchAction("retry"));
+  if (pauseBtn) {
+    pauseBtn.addEventListener("click", () => dispatchAction("pause"));
+  }
+  if (retryBtn) {
+    retryBtn.addEventListener("click", () => dispatchAction("retry"));
+  }
+
   canvas.addEventListener("pointerdown", (e) => {
     const pos = mapPointerToCanvas(e.clientX, e.clientY);
-    if (pos.inside && state.mode === "playing") {
-      triggerRun();
-    }
+    if (!pos.inside) return;
+    if (pointerHeld) return;
+    pointerHeld = true;
+    dispatchAction("run");
   });
+  window.addEventListener("pointerup", () => {
+    pointerHeld = false;
+  });
+  window.addEventListener("pointercancel", () => {
+    pointerHeld = false;
+  });
+
   window.addEventListener("keydown", (e) => {
+    if (heldKeys.has(e.code)) return;
+    heldKeys.add(e.code);
+
     if (e.code === "Space" || e.code === "Enter") {
       if (state.mode === "playing") {
         e.preventDefault();
-        triggerRun();
+        dispatchAction("run");
+      } else {
+        e.preventDefault();
+        dispatchAction("start");
       }
+    } else if (e.code === "KeyP" || e.code === "Escape") {
+      e.preventDefault();
+      dispatchAction("pause");
+    } else if (e.code === "KeyR") {
+      e.preventDefault();
+      dispatchAction("retry");
     }
   });
+  window.addEventListener("keyup", (e) => {
+    heldKeys.delete(e.code);
+  });
+  window.addEventListener("blur", clearHeldInputs);
 
   updateHUD();
   requestAnimationFrame(loop);
