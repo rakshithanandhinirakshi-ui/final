@@ -9,6 +9,7 @@
   const pauseBtn = document.getElementById("pause-btn");
   const retryBtn = document.getElementById("retry-btn");
 
+  const goalEl = document.getElementById("goal-value");
   const runsEl = document.getElementById("runs-value");
   const outsEl = document.getElementById("outs-value");
   const streakEl = document.getElementById("streak-value");
@@ -94,6 +95,7 @@
   const state = {
     mode: "menu", // "menu" | "playing" | "gameover"
     paused: false,
+    hudFrozen: false,
     runs: 0,
     outs: 0,
     streak: 0,
@@ -235,6 +237,10 @@
   state.defenders = createDefenders();
 
   function updateHUD() {
+    if (state.hudFrozen) return;
+    if (goalEl) {
+      goalEl.textContent = state.tutorial.active ? "TUT 0/1" : `${state.runner.baseIndex}/4`;
+    }
     runsEl.textContent = String(state.runs);
     outsEl.textContent = `${state.outs} / 3`;
     streakEl.textContent = String(state.streak);
@@ -307,6 +313,7 @@
   function startGame() {
     state.mode = "playing";
     state.paused = false;
+    state.hudFrozen = false;
     state.runs = 0;
     state.outs = 0;
     state.streak = 0;
@@ -348,6 +355,8 @@
     gameoverOverlay.classList.remove("hidden");
     statusTipEl.textContent = "Inning over. Click Play Again to start a fresh inning.";
     updateHUD();
+    // Freeze HUD readout on completion
+    state.hudFrozen = true;
   }
 
   function distToBase(defender) {
