@@ -34,6 +34,20 @@ Held keys and pointer state are deduplicated per press and cleared on window `bl
 | Three consecutive restarts | Pass | Clocks, scheduled events, particles, outs, runs, and interactive objects reset cleanly; `startLoopOnce()` keeps exactly 1 `requestAnimationFrame` loop. |
 | Live browser visual/audio playback | Unrun | Chrome `DevToolsActivePort` is unavailable in this environment. |
 
+## Winning Steps
+
+- **Level 1 (Infield Tutorial):** Click **Start Game**. Wait for the Home → 1st lane to turn **green** (`1B` drifted away), then press `Space` / click to sprint to 1st (dismisses the hint and activates the full infield). Repeat safe sprints to **2nd**, **3rd**, and **Home** to score `1` run and win Level 1.
+- **Level 2 (Relay Hazard):** Click **Next Level**. Read both the base defender **and** the sweeping Shortstop (`SS`) hazard (`4.0s` cycle: run during **warning** `0.0–1.2s` or **recovery** `2.8–4.0s`, avoid **active** `1.2–2.8s`). Score `2` runs before reaching `3` outs to win Level 2.
+
+## AI Assistance & Team Notes
+
+- Built collaboratively with Antigravity AI assistance for single-screen HTML5 Canvas layout (`960×540`), sprite-bounds collision, pause-aware simulation clock, one-shot event scheduling, Web Audio cues, Level 1/2 flow, and regression verification documentation.
+- Relative asset paths only (`style.css`, `game.js`); no external dependencies or debug overlays.
+
+## Open Issues
+
+- Live automated Chrome visual/audio check was unrun in this environment because `DevToolsActivePort` was unavailable. Manual playtest in a desktop/mobile browser is recommended before final deployment.
+
 ## Verification Notes
 
 - `node --check game.js` passed with exit code `0`.
