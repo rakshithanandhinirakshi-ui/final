@@ -7,6 +7,7 @@
   const startBtn = document.getElementById("start-btn");
   const nextLevelBtn = document.getElementById("next-level-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const muteBtn = document.getElementById("mute-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const retryBtn = document.getElementById("retry-btn");
 
@@ -102,6 +103,60 @@
     window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // Web Audio cues (initialized only after first user interaction)
+  let audioCtx = null;
+  function unlockAudio() {
+    if (audioCtx || typeof window === "undefined") return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playCue(type) {
+    if (state.muted || !audioCtx) return;
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    const now = audioCtx.currentTime;
+    const playTone = (freq, endFreq, dur, wave, gainPeak, offset = 0) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now + offset);
+      if (endFreq && endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + offset + dur);
+      }
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, now + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    };
+
+    if (type === "valid") {
+      playTone(520, 780, 0.09, "triangle", 0.09, 0);
+    } else if (type === "warning") {
+      playTone(260, 210, 0.08, "square", 0.055, 0);
+      playTone(220, 180, 0.09, "square", 0.05, 0.11);
+    } else if (type === "complete") {
+      playTone(523.25, 523.25, 0.11, "sine", 0.09, 0);
+      playTone(659.25, 659.25, 0.11, "sine", 0.09, 0.1);
+      playTone(783.99, 783.99, 0.22, "sine", 0.1, 0.2);
+    }
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    if (muteBtn) {
+      muteBtn.textContent = state.muted ? "Sound: Off" : "Sound: On";
+    }
+  }
+
   // Separate Level 1 & Level 2 configurations
   const LEVEL_CONFIGS = {
     1: {
@@ -133,6 +188,7 @@
     mode: "menu", // "menu" | "playing" | "gameover"
     level: 1,
     paused: false,
+    muted: false,
     hudFrozen: false,
     runs: 0,
     outs: 0,
@@ -422,6 +478,9 @@
       resultEyebrowEl.textContent =
         outcome === "win" ? `Level ${state.level} Complete` : "Three Outs";
     }
+    if (outcome === "win") {
+      playCue("complete");
+    }
     if (resultTitleEl) {
       resultTitleEl.textContent = outcome === "win" ? "You Won!" : "Inning Over";
     }
@@ -465,6 +524,7 @@
     if (state.runner.running) {
       // Distinct invalid-action cue when spamming run mid-sprint
       state.runner.invalidFlash = 0.25;
+      playCue("warning");
       return;
     }
 
@@ -521,6 +581,7 @@
       state.outs += 1;
       state.streak = 0;
       state.runner.outFlash = 0.5;
+      playCue("warning");
       spawnDust(BASES[targetIdx].x, BASES[targetIdx].y, "#ef4444", 14);
       showBanner("OUT!", "#ef4444", 1.1);
       statusTipEl.textContent = `Thrown out at ${BASES[targetIdx].name}! Wait for the defender to drift away.`;
@@ -537,6 +598,7 @@
       // SAFE
       state.streak += 1;
       state.runner.safeFlash = 0.45;
+      playCue("valid");
       spawnDust(BASES[targetIdx].x, BASES[targetIdx].y, "#22c55e", 12);
 
       if (state.tutorial.active) {
@@ -1249,6 +1311,7 @@
 
   // Map both keyboard and pointer inputs to the exact same game actions
   function dispatchAction(action) {
+    unlockAudio();
     switch (action) {
       case "run":
         if (state.mode === "playing" && !state.paused) {
@@ -1257,6 +1320,9 @@
         break;
       case "pause":
         togglePause();
+        break;
+      case "mute":
+        toggleMute();
         break;
       case "retry":
         startGame(state.level);
@@ -1283,6 +1349,9 @@
     nextLevelBtn.addEventListener("click", () => dispatchAction("next"));
   }
   restartBtn.addEventListener("click", () => dispatchAction("retry"));
+  if (muteBtn) {
+    muteBtn.addEventListener("click", () => dispatchAction("mute"));
+  }
   if (pauseBtn) {
     pauseBtn.addEventListener("click", () => dispatchAction("pause"));
   }
@@ -1319,6 +1388,9 @@
     } else if (e.code === "KeyP" || e.code === "Escape") {
       e.preventDefault();
       dispatchAction("pause");
+    } else if (e.code === "KeyM") {
+      e.preventDefault();
+      dispatchAction("mute");
     } else if (e.code === "KeyR") {
       e.preventDefault();
       dispatchAction("retry");
