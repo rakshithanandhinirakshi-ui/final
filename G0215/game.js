@@ -1282,7 +1282,8 @@
     drawPauseOverlay();
   }
 
-  // Single requestAnimationFrame loop
+  // Single requestAnimationFrame loop (started strictly once)
+  let loopStarted = false;
   let lastTime = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -1290,6 +1291,12 @@
 
     update(dt);
     render();
+    requestAnimationFrame(loop);
+  }
+
+  function startLoopOnce() {
+    if (loopStarted) return;
+    loopStarted = true;
     requestAnimationFrame(loop);
   }
 
@@ -1348,7 +1355,7 @@
   if (nextLevelBtn) {
     nextLevelBtn.addEventListener("click", () => dispatchAction("next"));
   }
-  restartBtn.addEventListener("click", () => dispatchAction("retry"));
+  restartBtn.addEventListener("click", () => dispatchAction("start"));
   if (muteBtn) {
     muteBtn.addEventListener("click", () => dispatchAction("mute"));
   }
@@ -1402,5 +1409,5 @@
   window.addEventListener("blur", clearHeldInputs);
 
   updateHUD();
-  requestAnimationFrame(loop);
+  startLoopOnce();
 })();
