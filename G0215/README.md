@@ -22,6 +22,18 @@ Held keys and pointer state are deduplicated per press and cleared on window `bl
 | Restart | Press `R` or click **Retry** | Clean reset via `startGame()`: `hudFrozen = false`, `simTime = 0`, `scheduledEvents = []`, `runs = 0`, `outs = 0`, `streak = 0`, `tutorial.active = true`, and `resetAllObjects()` restores `Home: completed`, `1st: selected`, `2nd/3rd: idle`. |
 | Winning Sequence | Time safe runs: Home → 1st → 2nd → 3rd → Home | 1st base safe clears the tutorial hint, sets `GOAL: 1/4`, activates full infield defense, and schedules the completion tip (`+0.35s`). Completing 2nd (`2/4`), 3rd (`3/4`), and Home (`RUNS: 1`) triggers **`Level 1 Complete — You Won!`** and freezes the HUD readout. |
 
+## Regression Test Results (L1 & L2)
+
+| Check | Status | Notes |
+| --- | --- | --- |
+| Syntax (`node --check game.js`) | Pass | Exit code `0`, no syntax errors. |
+| L1 → Next → L2 → Play Again flow | Pass | `Start` opens L1 (`tutorial: true`), `Next Level` opens L2 (`tutorial: false`, `crossHazard: true`), `Retry` / `R` resets current stage, `Play Again` restores L1 tutorial. |
+| Keyboard & pointer parity | Pass | `Space`/`Enter` and canvas `pointerdown` both invoke `dispatchAction("run")`; held inputs cleared on `blur`. |
+| Boundary cases | Pass | Corner mapping verified at `640×360` and `1200×675`; sprite overlap near-miss (`28 > 27`) vs. contact (`27 <= 27`); L2 `SS` hazard boundaries (`warning` `0.0-1.2s`, `active` `1.2-2.8s`, `recovery` `2.8-4.0s`). |
+| Failure states | Pass | 3 outs triggers single result overlay (`if (state.mode === "gameover") return;`) with distinct reason for base throw vs. L2 `SS` hazard. |
+| Three consecutive restarts | Pass | Clocks, scheduled events, particles, outs, runs, and interactive objects reset cleanly; `startLoopOnce()` keeps exactly 1 `requestAnimationFrame` loop. |
+| Live browser visual/audio playback | Unrun | Chrome `DevToolsActivePort` is unavailable in this environment. |
+
 ## Verification Notes
 
 - `node --check game.js` passed with exit code `0`.
